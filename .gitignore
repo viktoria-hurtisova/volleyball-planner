@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.xlsx
+*.xls
+*.ods
+*.csv
+volleyball_exercise_app.md.txt
+*.log
