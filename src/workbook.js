@@ -6,6 +6,8 @@ export const columns = {
   'Practice Exercises': ['Entry ID', 'Practice ID', 'Exercise ID', 'Position'],
 }
 
+export const categories = ['Volleyball', 'Workout', 'Warmup']
+
 const key = text => String(text).toLowerCase().replace(/[\s_-]/g, '')
 const list = text => text.split(/[,;\n]/).map(s => s.trim()).filter(Boolean)
 
@@ -64,7 +66,7 @@ export function parseWorkbook(tabs) {
     const imageId = driveId(image)
     return {
       id: row.exerciseid || row.id, name: row.name || 'Unnamed exercise',
-      category: row.category.toLowerCase() === 'workout' ? 'Workout' : 'Volleyball',
+      category: categories.find(name => key(name) === key(row.category)) || 'Volleyball',
       description: row.description, targets: list(row.targets || ''), equipment: list(row.equipment || ''),
       people: row.peopleneeded, space: row.spaceneeded, gyms: list(row.suitablegyms || ''),
       reps: row.defaultrepetitions, imageId, imageUrl: imageId ? '' : webLink(image),

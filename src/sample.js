@@ -7,7 +7,7 @@ export const sample = {
     ['E2', 'Partner setting', 'Volleyball', 'Stand three metres apart. Set to your partner above forehead height. Take a step back after every five clean sets.', 'Setting', '', '2', 'Half a court', 'Karlin, Hostivar', '3 × 8 per pair'],
     ['E3', 'Squat to press', 'Workout', 'Hold the weights at shoulder height. Squat, stand, and press overhead in one smooth movement.', 'Legs, Arms, Core', 'Dumbbells'],
     ['E4', 'Six-on-six wash', 'Volleyball', 'Start with a serve. The team that wins the rally must also win the next free ball to score a point.', 'Passing, Digging', '', '12', 'Whole court', 'Karlin, Hostivar', 'First to 7'],
-    ['E5', 'Lateral shuffle', 'Workout', 'Stay low and shuffle from sideline to sideline. Keep your hips square and avoid crossing your feet.', 'Stamina, Legs'],
+    ['E5', 'Lateral shuffle', 'Warmup', 'Stay low and shuffle from sideline to sideline. Keep your hips square and avoid crossing your feet.', 'Stamina, Legs', '', '', 'Half a court', '', '2 × 20 seconds'],
     ['E6', 'Dig and recover', 'Volleyball', 'A feeder alternates deep and short balls. Dig to the target and return to base before the next ball.', 'Digging', '', '4–8', 'Half a court', 'Hostivar', '8 per player'],
   ],
   Practices: [

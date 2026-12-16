@@ -14,6 +14,18 @@ test('template rows link by ID, not row order, and preserve repeated exercises',
   assert.equal(book.exercises[3].space, 'Whole court')
 })
 
+test('Warmup is recognized in existing sheets and linked practices and history', () => {
+  const { exercises } = parseWorkbook({ Exercises: [
+    ['Name', 'Category'], ['Run', 'warm-up'], ['Skip', 'Warm Up'], ['Pass', 'Volleyball'], ['Press', 'Workout'],
+  ] })
+  assert.deepEqual(exercises.map(ex => ex.category), ['Warmup', 'Warmup', 'Volleyball', 'Workout'])
+  const book = parseWorkbook(sample)
+  const warmup = book.exercises.find(ex => ex.category === 'Warmup')
+  assert.equal(warmup.reps, '2 × 20 seconds')
+  assert.equal(book.practices[0].items[0], warmup)
+  assert.equal(book.history[1].items[0], warmup)
+})
+
 test('a single Exercises tab works with empty, reordered or short rows', () => {
   assert.deepEqual(parseWorkbook({ Exercises: [] }), { exercises: [], practices: [], history: [] })
   const result = parseWorkbook({ Exercises: [['category', 'name', 'Equipment'], [], ['Workout', 'Shuffle']] })

@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown, ClipboardList, Dumbbell, FolderOpen, History,
   ImageIcon, LogOut, Maximize2, RefreshCw, Search, Volleyball, X } from 'lucide-react'
 import { AccessError, pickFile, readImage } from './google.js'
+import { categories } from './workbook.js'
 
 export const sections = [
-  { key: 'exercises', title: 'Exercises', icon: Volleyball, description: 'Browse drills and workouts' },
+  { key: 'exercises', title: 'Exercises', icon: Volleyball, description: 'Drills, workouts and warmups' },
   { key: 'practices', title: 'Practices', icon: ClipboardList, description: 'View practice plans and notes' },
   { key: 'history', title: 'History', icon: History, description: 'Revisit past training sessions' },
 ]
@@ -82,16 +83,31 @@ function Diagram({ exercise, connection }) {
   </>
 }
 
+function RunningShoe() {
+  return <svg viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 5h5M1 9h4M2 13h2" />
+    <g transform="rotate(14 16 13)">
+      <path d="M7 8q4 3 7-2l5 5q1 1 4 1a4 4 0 0 1 4 4q0 3-5 3H7q-2 0-2-2z" />
+      <path d="M6 15q14 3 20 0M16 8l-2 2m5 1-2 2" />
+    </g>
+  </svg>
+}
+
+const categoryIcons = { Volleyball, Workout: Dumbbell, Warmup: RunningShoe }
+
 function Exercise({ exercise: ex, connection }) {
   if (ex.missing) return <p>Exercise not found: {ex.missing}</p>
-  const workout = ex.category === 'Workout'
-  const facts = workout
-    ? { Equipment: ex.equipment.join(', ') || 'None' }
-    : { Players: ex.people || 'Not specified', Space: ex.space || 'Not defined',
-        Gyms: ex.gyms.join(', ') || 'Not specified', Repetitions: ex.reps }
+  const Icon = categoryIcons[ex.category]
+  const equipment = ex.equipment.join(', ') || 'None'
+  const facts = {
+    Workout: { Equipment: equipment },
+    Warmup: { Equipment: equipment, Players: ex.people, Space: ex.space, Gyms: ex.gyms.join(', '), Repetitions: ex.reps },
+    Volleyball: { Players: ex.people || 'Not specified', Space: ex.space || 'Not defined',
+      Gyms: ex.gyms.join(', ') || 'Not specified', Repetitions: ex.reps },
+  }[ex.category]
   return <article className="exercise">
-    <span className={`category ${workout ? 'workout' : ''}`}>
-      {workout ? <Dumbbell /> : <Volleyball />}{ex.category}
+    <span className={`category ${ex.category.toLowerCase()}`}>
+      <Icon />{ex.category}
     </span>
     <h3>{ex.name}</h3>
     {ex.targets.length > 0 && <div className="tags">{ex.targets.map((tag, i) => <span key={i}>{tag}</span>)}</div>}
@@ -156,7 +172,8 @@ export default function Viewer({ book, initialTab, connection, refresh, switchFi
         <label className="search"><Search /><input type="search" aria-label="Search by name" placeholder="Search by name"
           value={query} onChange={e => setQuery(e.target.value)} /></label>
         {library && <select aria-label="Category" value={category} onChange={e => setCategory(e.target.value)}>
-          <option value="All">All categories</option><option>Volleyball</option><option>Workout</option>
+          <option value="All">All categories</option>
+          {categories.map(name => <option key={name}>{name}</option>)}
         </select>}
       </div>
     </div>

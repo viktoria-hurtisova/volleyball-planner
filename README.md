@@ -54,7 +54,7 @@ Use the **same Google Cloud project** for every step below. You need a browser c
 
 Row 1 is the header. Columns can be reordered. Use plain text for IDs, ranges, links and instructions. For multiple values in a cell use commas, e.g. `Karlin, Hostivar`.
 
-- **Exercises:** `Exercise ID`, `Name`, `Category` (`Volleyball` or `Workout`), `Description`, `Targets`, `Equipment`, `People needed` (e.g. `6` or `4–8`), `Space needed`, `Suitable gyms`, `Default repetitions`, `Image Drive ID`, `Image URL`, `Video URL`. Keep IDs unique and stable, e.g. `E1`. Workouts with blank equipment need none.
+- **Exercises:** `Exercise ID`, `Name`, `Category` (`Volleyball`, `Workout` or `Warmup`), `Description`, `Targets`, `Equipment`, `People needed` (e.g. `6` or `4–8`), `Space needed`, `Suitable gyms`, `Default repetitions`, `Image Drive ID`, `Image URL`, `Video URL`. Keep IDs unique and stable, e.g. `E1`. For warmups, use `Default repetitions` for a count or duration (e.g. `2 × 20 seconds`). Blank equipment means none for workouts and warmups.
 - **Practices:** `Practice ID`, `Name`, `Actual session`, `Training notes`. Use a Sheets date/time in Prague local time or text like `2026-06-18 18:30`. ISO times with an offset are converted to Prague time. Leave planned practices undated. History shows recognized dates newest first.
 - **Practice Exercises:** `Entry ID`, `Practice ID`, `Exercise ID`, `Position`. Use one row per entry with a numeric position. To repeat a drill, use a different entry ID and position with the same exercise ID. A missing exercise is shown in its place. Expand a practice to see its order and notes.
 
