@@ -139,6 +139,18 @@ details[open] summary svg { transform: rotate(180deg) }
 .plan .notes { background: #fff4ec; border-radius: 12px; padding: 18px; margin-top: 0 }
 .notes strong { display: block; margin-bottom: 6px; color: var(--navy) }
 .empty { text-align: center; padding: 40px 24px }
+.plan-action, .remove-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap }
+.remove-actions { margin-top: 22px }
+.remove-record {
+  display: inline-flex; align-items: center; gap: 6px; color: #a53127; font-size: 13px; font-weight: 600;
+  min-height: 44px; padding-inline: 9px; border-radius: 9px;
+}
+.remove-record svg { width: 16px; height: 16px }
+.library .remove-record { margin: -10px -8px -10px 0 }
+.remove-record:hover { background: #fff0ed }
+.remove-record:disabled { cursor: not-allowed }
+dialog .button.danger { background: #b52420; color: white; border-color: transparent }
+dialog .button.danger:hover { background: #991d18 }
 
 /* Connection and setup */
 dialog { color: inherit; border: 0; border-radius: 20px; width: min(94vw, 560px); padding: 0; max-height: 90dvh }

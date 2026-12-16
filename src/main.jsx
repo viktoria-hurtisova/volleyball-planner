@@ -4,10 +4,10 @@ import { ArrowRight, BookOpen, Download, LoaderCircle, LockKeyhole, X } from 'lu
 import '@fontsource-variable/plus-jakarta-sans'
 import './styles.css'
 import serve from './serve.svg'
-import triangle from './triangle.svg'
 import Viewer, { Modal, sections } from './Viewer.jsx'
-import { AccessError, authorize, loadGoogle, pickFile, readSheet, saveToSheet } from './google.js'
+import { AccessError, authorize, loadGoogle, pickFile, readSheet, removeFromSheet, saveToSheet } from './google.js'
 import { planCreate } from './create.js'
+import { planRemoval } from './remove.js'
 import { parseWorkbook } from './workbook.js'
 import { sample } from './sample.js'
 
@@ -167,7 +167,6 @@ function App() {
 
   function preview(tab) {
     const data = parseWorkbook(sample)
-    data.exercises[0].imageUrl = triangle
     reset()
     setBook({ tab, data, tabs: sample, name: 'Sample playbook' })
   }
@@ -185,10 +184,22 @@ function App() {
   async function save(draft) {
     if (demo) {
       const { tabs, data } = planCreate({ tabs: book.tabs, sheetIds: {} }, draft)
-      data.exercises[0].imageUrl = triangle
       setBook({ ...book, tabs, data })
     } else {
       const data = await saveToSheet(book.file.id, connection.token, draft)
+      setBook({ ...book, data })
+    }
+    setError('')
+  }
+
+  async function remove(section, item) {
+    const current = session.current
+    if (demo) {
+      const { tabs, data } = planRemoval({ tabs: book.tabs, sheetIds: {} }, section, item)
+      setBook({ ...book, tabs, data })
+    } else {
+      const data = await removeFromSheet(book.file.id, connection.token, section, item)
+      if (current !== session.current) return
       setBook({ ...book, data })
     }
     setError('')
@@ -215,7 +226,7 @@ function App() {
       }}><X /></button>
     </div>}
     {book ? <Viewer key={book.file?.id || 'demo'} book={book} initialTab={book.tab || 'exercises'}
-      creating={creating} setCreating={setCreating} save={save} reconnect={reconnect}
+      creating={creating} setCreating={setCreating} save={save} remove={remove} reconnect={reconnect}
       connection={connection} exit={() => reset()} busy={!!busy} switchFile={() => open()} refresh={() => open(book.file)} />
       : <Home connect={() => open(resume)} demo={preview} busy={!!busy} reconnect={!!resume} />}
     {guide && <Guide close={() => setGuide('')} needsSetup={guide === 'setup'} config={config}

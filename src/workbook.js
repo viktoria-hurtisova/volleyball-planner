@@ -66,6 +66,7 @@ export function parseWorkbook(tabs) {
     const imageId = driveId(image)
     return {
       id: row.exerciseid || row.id, name: row.name || 'Unnamed exercise',
+      retired: row.retired?.toLowerCase() === 'true',
       category: categories.find(name => key(name) === key(row.category)) || 'Volleyball',
       description: row.description, targets: list(row.targets || ''), equipment: list(row.equipment || ''),
       people: row.peopleneeded, space: row.spaceneeded, gyms: list(row.suitablegyms || ''),
@@ -82,6 +83,8 @@ export function parseWorkbook(tabs) {
   const entries = rows(tabs, 'Practice Exercises', ['Practice ID', 'Exercise ID', 'Position'])
   const groups = new Map()
   for (const entry of entries) {
+    const exercise = byId.get(entry.exerciseid)
+    if (exercise) exercise.linked = true
     if (!entry.practiceid) continue
     if (!groups.has(entry.practiceid)) groups.set(entry.practiceid, [])
     groups.get(entry.practiceid).push(entry)
@@ -99,5 +102,6 @@ export function parseWorkbook(tabs) {
     }
   })
   const history = practices.filter(p => p.date).sort((a, b) => b.date.localeCompare(a.date))
-  return { exercises, practices, history }
+  // Retired drills still resolve through byId for saved practices and history.
+  return { exercises: exercises.filter(ex => !ex.retired), practices, history }
 }

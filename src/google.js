@@ -1,5 +1,6 @@
 import { columns, parseWorkbook } from './workbook.js'
 import { planCreate } from './create.js'
+import { planRemoval } from './remove.js'
 
 const scope = 'https://www.googleapis.com/auth/drive.file'
 const sheetType = 'application/vnd.google-apps.spreadsheet'
@@ -91,7 +92,7 @@ async function request(url, token, body, contentType = 'application/json') {
     if (body) headers['Content-Type'] = contentType
     response = await fetch(url, { method: body ? 'POST' : 'GET', body, headers, cache: 'no-store' })
   } catch {
-    throw new Error(body ? 'Google did not confirm the save. Check your connection and retry this draft.'
+    throw new Error(body ? 'Google did not confirm the change. Check your internet connection before retrying.'
       : 'Could not reach Google. Check your internet connection and try again.')
   }
   if (response.status === 401) throw new AccessError('Your session expired. Reconnect to Google to continue.')
@@ -107,7 +108,7 @@ const spreadsheetUrl = id => `https://sheets.googleapis.com/v4/spreadsheets/${en
 
 async function snapshot(fileId, token) {
   const base = spreadsheetUrl(fileId)
-  const metadata = await (await request(`${base}?fields=sheets(properties(sheetId,title))`, token)).json()
+  const metadata = await (await request(`${base}?fields=sheets(properties(sheetId,title,gridProperties(columnCount)))`, token)).json()
   const sheetIds = Object.fromEntries(metadata.sheets.map(({ properties }) => [properties.title, properties.sheetId]))
   const names = Object.keys(columns).filter(name => Object.hasOwn(sheetIds, name))
   if (!names.includes('Exercises')) throw new Error('No Exercises tab found. Choose a compatible Google Sheet or import the template first.')
@@ -115,7 +116,8 @@ async function snapshot(fileId, token) {
   for (const name of names) query.append('ranges', `'${name}'`)
   const data = await (await request(`${base}/values:batchGet?${query}`, token)).json()
   const tabs = Object.fromEntries(names.map((name, i) => [name, data.valueRanges[i].values || []]))
-  return { tabs, sheetIds }
+  const exerciseWidth = metadata.sheets.find(sheet => sheet.properties.title === 'Exercises').properties.gridProperties?.columnCount
+  return { tabs, sheetIds, exerciseWidth }
 }
 
 export async function readSheet(fileId, token) {
@@ -155,6 +157,13 @@ export async function saveToSheet(fileId, token, draft) {
   if (requests.length) {
     await request(`${spreadsheetUrl(fileId)}:batchUpdate`, token, JSON.stringify({ requests }))
   }
+  return data
+}
+
+export async function removeFromSheet(fileId, token, section, item) {
+  const source = await snapshot(fileId, token)
+  const { requests, data } = planRemoval(source, section, item)
+  await request(`${spreadsheetUrl(fileId)}:batchUpdate`, token, JSON.stringify({ requests }))
   return data
 }
 

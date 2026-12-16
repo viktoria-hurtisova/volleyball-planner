@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, ChevronDown, ClipboardList, Dumbbell, FolderOpen, History,
-  ImageIcon, LogOut, Maximize2, Plus, RefreshCw, Search, Volleyball, X } from 'lucide-react'
+  ImageIcon, LogOut, Maximize2, Plus, RefreshCw, Search, Trash2, Volleyball, X } from 'lucide-react'
 import { AccessError, pickFile, readImage } from './google.js'
 import { categories } from './workbook.js'
 import CreateForm from './CreateForm.jsx'
+import triangle from './triangle.svg'
 
 export const sections = [
   { key: 'exercises', title: 'Exercises', icon: Volleyball, description: 'Drills, workouts and warmups' },
@@ -11,26 +12,26 @@ export const sections = [
   { key: 'history', title: 'History', icon: History, description: 'Revisit past training sessions' },
 ]
 
-export function Modal({ title, children, close }) {
+export function Modal({ title, children, close, busy = false }) {
   const ref = useRef()
   useEffect(() => {
     const dialog = ref.current
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} onCancel={close} aria-label={title}
-    onClick={e => { if (e.target === ref.current) close() }}>
+  return <dialog ref={ref} onCancel={e => { e.preventDefault(); if (!busy) close() }} aria-label={title}
+    onClick={e => { if (!busy && e.target === ref.current) close() }}>
     <div className="dialog-body">
       <div className="row between"><h2>{title}</h2>
-        <button type="button" className="icon" aria-label="Close" onClick={close}><X /></button>
+        <button type="button" className="icon" aria-label="Close" disabled={busy} onClick={close}><X /></button>
       </div>
       {children}
     </div>
   </dialog>
 }
 
-function Diagram({ exercise, connection }) {
-  const [src, setSrc] = useState(exercise.imageUrl)
+function Diagram({ exercise, connection, imageUrl }) {
+  const [src, setSrc] = useState(imageUrl)
   const [error, setError] = useState('')
   const [large, setLarge] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -38,7 +39,7 @@ function Diagram({ exercise, connection }) {
   const token = connection?.token
   useEffect(() => {
     setError('')
-    setSrc(exercise.imageUrl)
+    setSrc(imageUrl)
     if (!imageId || !token) return
     let active = true
     let url
@@ -54,7 +55,7 @@ function Diagram({ exercise, connection }) {
       active = false
       if (url) URL.revokeObjectURL(url)
     }
-  }, [token, exercise, imageId, retry])
+  }, [token, imageUrl, imageId, retry])
 
   async function grant() {
     try {
@@ -96,9 +97,10 @@ function RunningShoe() {
 
 const categoryIcons = { Volleyball, Workout: Dumbbell, Warmup: RunningShoe }
 
-function Exercise({ exercise: ex, connection }) {
+function Exercise({ exercise: ex, connection, action }) {
   if (ex.missing) return <p>Exercise not found: {ex.missing}</p>
   const Icon = categoryIcons[ex.category]
+  const imageUrl = !connection && ex.id === 'E1' ? triangle : ex.imageUrl
   const equipment = ex.equipment.join(', ') || 'None'
   const facts = {
     Workout: { Equipment: equipment },
@@ -107,15 +109,18 @@ function Exercise({ exercise: ex, connection }) {
       Gyms: ex.gyms.join(', ') || 'Not specified', Repetitions: ex.reps },
   }[ex.category]
   return <article className="exercise">
-    <span className={`category ${ex.category.toLowerCase()}`}>
-      <Icon />{ex.category}
-    </span>
+    <div className="row between">
+      <span className={`category ${ex.category.toLowerCase()}`}>
+        <Icon />{ex.category}
+      </span>
+      {action}
+    </div>
     <h3>{ex.name}</h3>
     {ex.targets.length > 0 && <div className="tags">{ex.targets.map((tag, i) => <span key={i}>{tag}</span>)}</div>}
     {ex.description && <p>{ex.description}</p>}
     <dl>{Object.entries(facts).filter(([, value]) => value).map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {(ex.imageId || ex.imageUrl) && <Diagram key={ex.imageId || ex.imageUrl} exercise={ex} connection={connection} />}
+    {(ex.imageId || imageUrl) && <Diagram key={ex.imageId || imageUrl} exercise={ex} imageUrl={imageUrl} connection={connection} />}
     {ex.video && <a className="text-button" href={ex.video} target="_blank" rel="noreferrer">Watch video <ArrowUpRight /></a>}
   </article>
 }
@@ -124,7 +129,7 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
 })
 
-function Practice({ practice, connection }) {
+function Practice({ practice, connection, action }) {
   const [open, setOpen] = useState(false)
   return <details onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>
@@ -135,6 +140,7 @@ function Practice({ practice, connection }) {
       <ChevronDown />
     </summary>
     {open && <div className="plan">
+      <div className="plan-action">{action}</div>
       {practice.notes && <p className="notes"><strong>Training notes</strong>{practice.notes}</p>}
       {practice.items.length ? <ol>{practice.items.map((item, index) =>
         <li key={index}><Exercise exercise={item} connection={connection} /></li>)}</ol>
@@ -143,12 +149,57 @@ function Practice({ practice, connection }) {
   </details>
 }
 
+function removalLabel(section, item) {
+  if (section === 'history') return 'Remove from history'
+  if (section === 'practices') return 'Delete practice'
+  return item.linked ? 'Remove from library' : 'Delete exercise'
+}
+
+function RemoveDialog({ item, section, book, remove, close, done }) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const label = removalLabel(section, item)
+  const explanation = {
+    exercises: item.linked
+      ? 'This exercise will no longer appear in the library or new practice picker. Saved practices and history will still show it.'
+      : 'This will permanently delete the exercise. Any diagram files will stay in Google Drive.',
+    practices: `This will permanently delete the practice, its notes and its exercise list${item.date ? ', including its history record' : ''}. The library exercises will stay.`,
+    history: 'Only the completion date and time will be cleared. The practice, exercise list and notes will stay in Practices.',
+  }[section]
+
+  async function confirm() {
+    if (pending) return
+    setPending(true)
+    try {
+      await remove(section, item)
+      done()
+    } catch (err) {
+      setError(err.message)
+      setPending(false)
+    }
+  }
+
+  return <Modal title={`${label}?`} close={close} busy={pending}>
+    <p><strong>{item.name}</strong>{item.date && ` · ${item.date} Prague`}</p>
+    <p>{explanation}</p>
+    <p>{book.file ? `Spreadsheet: ${book.name}` : 'This only affects your current demo.'}</p>
+    {error && <p role="alert" className="form-error">{error}</p>}
+    <div className="remove-actions">
+      <button className="button" disabled={pending} onClick={close}>Cancel</button>
+      <button className="button danger" disabled={pending} onClick={confirm}>
+        {pending ? 'Removing…' : label}
+      </button>
+    </div>
+  </Modal>
+}
+
 export default function Viewer({ book, initialTab, connection, refresh, switchFile, exit, busy,
-  creating, setCreating, save, reconnect }) {
+  creating, setCreating, save, remove, reconnect }) {
   const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('All')
   const [recent, setRecent] = useState(null)
+  const [selected, setSelected] = useState(null)
   const library = tab === 'exercises'
   const kind = library ? 'exercise' : 'practice'
   const items = book.data[tab]
@@ -163,6 +214,22 @@ export default function Viewer({ book, initialTab, connection, refresh, switchFi
     setCategory('All')
     setCreating(false)
     window.scrollTo(0, 0)
+  }
+
+  function removed() {
+    const result = tab === 'history' ? 'removed from history' : selected.linked ? 'removed from the library' : 'deleted'
+    setRecent({ message: `${selected.name} ${result}${connection ? '' : ' in this demo'}.` })
+    setSelected(null)
+    window.scrollTo(0, 0)
+  }
+
+  function removalButton(item) {
+    const label = removalLabel(tab, item)
+    return <button type="button" className="remove-record" disabled={busy || !item.id}
+      title={item.id ? label : 'An Exercise ID is required to delete this exercise.'}
+      aria-label={`${label}: ${item.name}`} onClick={() => setSelected(item)}>
+      <Trash2 />{library ? (item.linked ? 'Remove' : 'Delete') : label}
+    </button>
   }
 
   return <main className="container reader">
@@ -195,10 +262,12 @@ export default function Viewer({ book, initialTab, connection, refresh, switchFi
       </div>
     </div>
     {recent && <div className="saved" role="status">
-      <Check /><span>{recent.name} {connection ? `saved to ${book.name}` : 'added to this demo only'}.</span>
-      <button className="text-button" disabled={busy} onClick={() => setCreating(true)}>Add another</button>
+      <Check /><span>{recent.message || `${recent.name} ${connection ? `saved to ${book.name}` : 'added to this demo only'}.`}</span>
+      {!recent.message && <button className="text-button" disabled={busy} onClick={() => setCreating(true)}>Add another</button>}
       <button className="icon" aria-label="Dismiss confirmation" onClick={() => setRecent(null)}><X /></button>
     </div>}
+    {selected && <RemoveDialog item={selected} section={tab} book={book} remove={remove}
+      close={() => setSelected(null)} done={removed} />}
     {creating && <CreateForm kind={kind} category={category === 'All' ? recent?.category : category}
       icons={categoryIcons} book={book} connection={connection} save={save} reconnect={reconnect}
       saved={saved} close={() => setCreating(false)} />}
@@ -208,8 +277,8 @@ export default function Viewer({ book, initialTab, connection, refresh, switchFi
         `No ${tab} yet. Choose New ${kind} to get started.`}
     </p> : <div className={library ? 'library' : 'practice-list'}>
       {visible.map((item, index) => library
-        ? <Exercise key={item.id || index} exercise={item} connection={connection} />
-        : <Practice key={`${tab}-${item.id || index}`} practice={item} connection={connection} />)}
+        ? <Exercise key={item.id || index} exercise={item} connection={connection} action={removalButton(item)} />
+        : <Practice key={`${tab}-${item.id || index}`} practice={item} connection={connection} action={removalButton(item)} />)}
     </div>}
   </main>
 }

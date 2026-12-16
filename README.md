@@ -1,6 +1,6 @@
 # Sideout — volleyball practice planner
 
-Sideout lets you build an exercise library and plan practices on a phone or computer. Open an existing private Google Sheet and save new records directly to it. The app does not edit or delete existing records. **History** shows completed sessions; use **Refresh** to see changes from other devices.
+Sideout lets you build an exercise library and plan practices on a phone or computer. Open an existing private Google Sheet and save changes directly to it. **History** shows completed sessions; use **Refresh** to see changes from other devices.
 
 ## Create exercises and practices
 
@@ -11,6 +11,14 @@ Sideout lets you build an exercise library and plan practices on a phone or comp
 Missing an exercise while planning? Tap **New exercise** inside the practice form. Your search text and category are carried over. Saving the exercise adds it to the library immediately and puts it at the end of your draft. It stays in the library even if you later cancel the practice.
 
 Sideout generates IDs and positions. A practice and all of its entries are appended together in one Google Sheets batch. Text is saved literally, including text beginning with `=`. The form stays open on failure: reconnect if prompted and retry the same draft. Do not reload the page or close the form if you want to keep unsaved work. On retry, the app checks the draft ID against the sheet before appending.
+
+## Remove individual records
+
+Every removal asks for confirmation. Sideout checks the latest sheet by ID before writing. If the record has changed, refresh and review it first.
+
+- **Exercises:** choose **Delete** on an unused exercise to delete its row. For exercises used in saved practices, **Remove** hides the exercise from the library and new practice picker while keeping its details in past and planned sessions. The app adds a `Retired` column when needed and sets it to `TRUE`. No Drive images are deleted.
+- **Practices:** expand a practice and choose **Delete practice**. This deletes the practice, its notes and all its list entries together, including its History appearance if dated. Other practices and library exercises are kept.
+- **History:** expand a session and choose **Remove from history**. This clears only that practice’s completion date and time. The practice, exercise order and notes remain available in Practices.
 
 ## Try it locally
 
