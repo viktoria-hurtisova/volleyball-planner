@@ -6,7 +6,8 @@ import './styles.css'
 import serve from './serve.svg'
 import triangle from './triangle.svg'
 import Viewer, { Modal, sections } from './Viewer.jsx'
-import { AccessError, authorize, loadGoogle, pickFile, readSheet } from './google.js'
+import { AccessError, authorize, loadGoogle, pickFile, readSheet, saveToSheet } from './google.js'
+import { planCreate } from './create.js'
 import { parseWorkbook } from './workbook.js'
 import { sample } from './sample.js'
 
@@ -37,14 +38,14 @@ function Home({ connect, demo, busy, reconnect }) {
       <div className="intro">
         <div className="eyebrow">Volleyball planner</div>
         <h1>Your practice<br /><span>playbook.</span></h1>
-        <p>Open a Google Sheet to browse your exercises, practice plans, and training history.</p>
+        <p>Build your exercise library, plan practices, and keep your training history in one Google Sheet.</p>
         <div className="row ctas">
           <button className="button primary" disabled={busy} onClick={connect}>
             <DriveLogo />{reconnect ? 'Reconnect' : 'Open from Drive'}
           </button>
           <Template />
         </div>
-        <small><LockKeyhole />Read-only mode. Your files stay unchanged.</small>
+        <small><LockKeyhole />Save to the private Google Sheet you choose.</small>
       </div>
     </section>
     <section className="preview">
@@ -85,11 +86,11 @@ function Guide({ close, config, configure, needsSetup }) {
         <small>For this tab only. Never enter a client secret.</small>
         <button className="button primary">Use settings</button>
       </form>
-    </> : <p>Google access is configured for this viewer.</p>}
+    </> : <p>Google access is configured for this planner.</p>}
     <h3>3. Open from Drive</h3>
-    <p>Sign in, then select the Google Sheet. Use Refresh to load changes made in Sheets. This viewer makes no edits.</p>
+    <p>Sign in and choose a sheet you can edit. Use <b>New exercise</b> or <b>New practice</b> to add rows to that sheet. Refresh to see changes from another device.</p>
     <h3>Diagrams and videos</h3>
-    <p>Use an HTTPS image or video URL, or paste a private file’s Drive ID in <b>Image Drive ID</b>. Choose <b>Select diagram</b> on its exercise once to grant access. No special folder is needed.</p>
+    <p>Upload a private diagram, paste a Drive link, or use an HTTPS image or video URL. For an existing private image, choose <b>Select diagram</b> on the saved exercise once to grant access.</p>
   </Modal>
 }
 
@@ -101,6 +102,7 @@ function App() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [resume, setResume] = useState(null)
+  const [creating, setCreating] = useState(false)
   const session = useRef(0)
   const configured = Boolean(config.clientId && config.apiKey)
   const demo = book && !connection
@@ -108,6 +110,7 @@ function App() {
   function reset(message = '', file = null) {
     session.current++
     setBook(null)
+    setCreating(false)
     setConnection(null)
     setBusy('')
     setResume(file)
@@ -120,11 +123,13 @@ function App() {
   }, [config, configured])
 
   useEffect(() => {
-    if (!connection) return
-    const timeout = setTimeout(() => reset('Your Google session expired. Reconnect to reopen your sheet.', book?.file),
-      Math.max(0, connection.expires - Date.now() - 10000))
+    if (!connection || (creating && !connection.token)) return
+    const timeout = setTimeout(() => {
+      if (creating) setConnection({ ...connection, token: null })
+      else reset('Your Google session expired. Reconnect to reopen your sheet.', book?.file)
+    }, Math.max(0, connection.expires - Date.now() - 10000))
     return () => clearTimeout(timeout)
-  }, [connection, book])
+  }, [connection, book, creating])
 
   async function open(file = null) {
     if (!configured) return setGuide('setup')
@@ -164,7 +169,29 @@ function App() {
     const data = parseWorkbook(sample)
     data.exercises[0].imageUrl = triangle
     reset()
-    setBook({ tab, data, name: 'Sample playbook' })
+    setBook({ tab, data, tabs: sample, name: 'Sample playbook' })
+  }
+
+  async function reconnect() {
+    const auth = await authorize(config.clientId)
+    if (!auth) return
+    const data = await readSheet(book.file.id, auth.token)
+    setConnection({ ...auth, config })
+    setBook({ ...book, data })
+    setError('')
+    return true
+  }
+
+  async function save(draft) {
+    if (demo) {
+      const { tabs, data } = planCreate({ tabs: book.tabs, sheetIds: {} }, draft)
+      data.exercises[0].imageUrl = triangle
+      setBook({ ...book, tabs, data })
+    } else {
+      const data = await saveToSheet(book.file.id, connection.token, draft)
+      setBook({ ...book, data })
+    }
+    setError('')
   }
 
   return <>
@@ -188,6 +215,7 @@ function App() {
       }}><X /></button>
     </div>}
     {book ? <Viewer key={book.file?.id || 'demo'} book={book} initialTab={book.tab || 'exercises'}
+      creating={creating} setCreating={setCreating} save={save} reconnect={reconnect}
       connection={connection} exit={() => reset()} busy={!!busy} switchFile={() => open()} refresh={() => open(book.file)} />
       : <Home connect={() => open(resume)} demo={preview} busy={!!busy} reconnect={!!resume} />}
     {guide && <Guide close={() => setGuide('')} needsSetup={guide === 'setup'} config={config}

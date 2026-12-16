@@ -1,6 +1,16 @@
-# Sideout — read-only volleyball viewer
+# Sideout — volleyball practice planner
 
-Sideout displays a private Google Sheet on a phone or computer. The **Exercises**, **Practices** and **History** views share the same data. The app does not create, modify, upload or delete files. Make changes in Google Sheets and click **Refresh** to see them.
+Sideout lets you build an exercise library and plan practices on a phone or computer. Open an existing private Google Sheet and save new records directly to it. The app does not edit or delete existing records. **History** shows completed sessions; use **Refresh** to see changes from other devices.
+
+## Create exercises and practices
+
+1. Choose **Open from Drive**, sign in and select your spreadsheet. Use an account with edit access. The filename appears inside each form.
+2. Under **Exercises → New exercise**, enter a name. Choose Volleyball, Workout or Warmup and tap any relevant targets, gyms or equipment. For an exact player count, enter just **Players**; for a range, also enter **Max. players**. Add optional instructions, media and repetitions. Choose **Save exercise**, then **Add another** to continue in the same category.
+3. Under **Practices → New practice**, name the session. Search or filter the library, tap an exercise to add it, and tap again to repeat it. Use the arrows to reorder the list or × to remove a single occurrence. Add optional training notes and choose **Save practice**. Expand the saved practice to see its list and notes.
+
+Missing an exercise while planning? Tap **New exercise** inside the practice form. Your search text and category are carried over. Saving the exercise adds it to the library immediately and puts it at the end of your draft. It stays in the library even if you later cancel the practice.
+
+Sideout generates IDs and positions. A practice and all of its entries are appended together in one Google Sheets batch. Text is saved literally, including text beginning with `=`. The form stays open on failure: reconnect if prompted and retry the same draft. Do not reload the page or close the form if you want to keep unsaved work. On retry, the app checks the draft ID against the sheet before appending.
 
 ## Try it locally
 
@@ -13,7 +23,7 @@ npm run dev
 
 Open the localhost URL printed by Vite (normally `http://localhost:5173`). Leave PowerShell running. Stop the server with Ctrl+C. Do not open `index.html` directly.
 
-Choose any card under **Explore the demo**. The sample data and example diagram are fictional and local; no Google setup is needed. To test the built version under a repository path:
+Choose any card under **Explore the demo**. Try both forms without Google setup. Demo changes are kept only in memory and disappear on exit or reload. Private uploads require a connected sheet. To test the built version under a repository path:
 
 ```powershell
 npm test
@@ -29,7 +39,7 @@ Open [the production preview](http://localhost:4173/volleyball_app/). The tests 
 2. Open [a new blank Google Sheet](https://sheets.new/). Choose **File → Import → Upload**, pick `sideout-template.xlsx`, and choose **Replace spreadsheet** in this **blank** spreadsheet. Rename it. Keep sharing **Restricted**. Picker expects a native Google Sheet, not an Excel file in Drive.
 3. In **File → Settings**, choose the Prague time zone. Test with the sample rows, or clear rows 2 onward in all three tabs for an empty workbook. Keep the tab names and headers. You only need to do this once.
 
-Already have a compatible Google Sheet? Skip the import. A single `Exercises` tab with `Name` and `Category` in row 1 is enough for a first test. The other two tabs are optional.
+Already have a compatible Google Sheet? Skip the import. For reading, a single `Exercises` tab with `Name` and `Category` in row 1 is enough. For writing, use the template headers, including `Exercise ID`. A blank tab receives its headers on first save. Missing `Practices` and `Practice Exercises` tabs are created on the first practice save in the same spreadsheet. Existing exercises need unique IDs to be selectable in practices.
 
 ## 2. Set up Google access once
 
@@ -37,7 +47,7 @@ Use the **same Google Cloud project** for every step below. You need a browser c
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create or select a project. In **APIs & Services → Library**, enable **Google Sheets API**, **Google Drive API** and **Google Picker API**.
 2. In **Google Auth Platform → Branding**, get started and enter the app name and your contact email. Choose **External** for a personal Google account. Under **Audience**, leave it in **Testing** and add your Google email as a test user. If you use a Workspace-only internal app, follow your organization’s policies instead.
-3. Under **Data Access → Add or remove scopes**, select `https://www.googleapis.com/auth/drive.file`. This scope covers files selected with Picker, not every file in Drive. Google’s consent screen can mention editing and deleting selected files. The permission itself allows those actions; **this version only uses GET requests to read sheet data and diagram bytes**.
+3. Under **Data Access → Add or remove scopes**, select `https://www.googleapis.com/auth/drive.file`. This scope covers files selected with Picker and files created by the app, not every file in Drive. It supports adding rows and uploading private diagrams. No broader scope is needed.
 4. Under **Clients → Create client**, choose **Web application**. Add each **Authorized JavaScript origin** you will actually use, for example `http://localhost:5173`, `http://localhost:4173` and `https://YOUR-USERNAME.github.io`. Do not include a path, trailing slash or `/<repository>/`. The popup token flow needs no redirect URI. Copy the full ID ending in `.apps.googleusercontent.com`. The app derives the Picker project number from the numeric prefix.
 5. In **APIs & Services → Credentials → Create credentials → API key**, restrict the key to **Websites**. Add the corresponding allowed referrers, e.g. `http://localhost:5173/*`, `http://localhost:4173/*` and `https://YOUR-USERNAME.github.io/*`. Under **API restrictions**, restrict it to **Google Picker API**. Save and copy the key. Allow a few minutes for changes to propagate.
 6. In Sideout, open **Setup guide**, enter the client ID and restricted API key, then choose **Use settings**. The form only keeps them in memory until the tab reloads. For repeat use, instead create `.env.local` in the project root, enter these two values and restart the development server or rebuild:
@@ -50,7 +60,7 @@ Use the **same Google Cloud project** for every step below. You need a browser c
    Vite embeds these browser settings in the public bundle. Never put secrets, private spreadsheet IDs, Google access tokens or user data in these settings or in the repository. `.env.local` is ignored by Git.
 7. Click **Open from Drive**, choose your test account, allow access, then select the private sheet. On a phone, open the HTTPS deployment and select the **same** sheet. No additional copy is needed. **Switch sheet** changes files. **Disconnect** clears the viewer’s session; it does not sign you out of Google or revoke the app’s file grants. Tokens and sheet contents are kept in memory only. After expiry, use **Reconnect** or select the sheet again.
 
-## What the viewer reads
+## Spreadsheet layout
 
 Row 1 is the header. Columns can be reordered. Use plain text for IDs, ranges, links and instructions. For multiple values in a cell use commas, e.g. `Karlin, Hostivar`.
 
@@ -62,7 +72,8 @@ Row 1 is the header. Columns can be reordered. Use plain text for IDs, ranges, l
 
 Each exercise can have a diagram, a video link, both or neither. Use plain URLs rather than embedded images, smart chips, `IMAGE()` or a hyperlink with a label.
 
-- **Private diagram:** upload a PNG, JPEG, WebP, GIF or AVIF manually to any Drive folder. A dedicated folder is optional. Keep sharing **Restricted**. Use **Copy link** and paste the Drive file link into `Image Drive ID`, or paste just the ID (the part between `/d/` and `/view`). Select the matching image with **Select diagram** on the exercise when prompted. Selecting the spreadsheet does not grant access to referenced files. Once granted, access normally persists for that Google account and app. A different account needs its own permission. The viewer fetches image bytes from Drive with authorization, without publishing the image.
+- **Upload a private diagram:** choose a PNG, JPEG, WebP, GIF or AVIF file up to 5 MB in the exercise form. On save, Sideout uploads it to your Google Drive and stores the new file ID in the spreadsheet. A diagram upload is separate from a spreadsheet write. If the upload succeeds but the sheet rejects the save, retrying with the same attachment reuses the uploaded file. Abandoning the draft may leave that private file in Drive.
+- **Existing private diagram:** keep sharing **Restricted**. Paste the Drive link or ID into the diagram field. Use **Select diagram** on the saved exercise when prompted. Selecting a spreadsheet does not grant access to referenced files. The app fetches image bytes with authorization, without publishing the image.
 - **External diagram:** use a direct, accessible HTTPS image link in `Image URL`. The browser contacts that host when it loads the preview. A private Drive ID takes precedence. Tap the diagram to enlarge it.
 - **Video:** put an HTTPS link in `Video URL`. **Watch video** opens the source in another tab. A private source still requires access there. Broken media does not prevent reading the instructions.
 

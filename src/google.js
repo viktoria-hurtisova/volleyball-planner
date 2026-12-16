@@ -1,8 +1,9 @@
 import { columns, parseWorkbook } from './workbook.js'
+import { planCreate } from './create.js'
 
 const scope = 'https://www.googleapis.com/auth/drive.file'
 const sheetType = 'application/vnd.google-apps.spreadsheet'
-const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif']
+export const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif']
 
 function script(src) {
   return new Promise((resolve, reject) => {
@@ -83,35 +84,82 @@ export function pickFile(config, token, image = false) {
 export class AccessError extends Error {}
 
 // Only Google's APIs receive a token; URLs from spreadsheet cells never do.
-async function get(url, token) {
+async function request(url, token, body, contentType = 'application/json') {
   let response
   try {
-    response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+    const headers = { Authorization: `Bearer ${token}` }
+    if (body) headers['Content-Type'] = contentType
+    response = await fetch(url, { method: body ? 'POST' : 'GET', body, headers, cache: 'no-store' })
   } catch {
-    throw new Error('Could not reach Google. Check your internet connection and try again.')
+    throw new Error(body ? 'Google did not confirm the save. Check your connection and retry this draft.'
+      : 'Could not reach Google. Check your internet connection and try again.')
   }
   if (response.status === 401) throw new AccessError('Your session expired. Reconnect to Google to continue.')
   if (response.status === 403 || response.status === 404) {
+    if (body) throw new AccessError('Google denied the save. Check that this account can edit the spreadsheet and use Drive.')
     throw new AccessError('File unavailable. Check the account, file permissions and enabled APIs, or select the file again.')
   }
-  if (!response.ok) throw new Error(`Google could not load this file (${response.status}). Try again later.`)
+  if (!response.ok) throw new Error(`Google could not ${body ? 'save' : 'load'} this file (${response.status}). Try again later.`)
   return response
 }
 
-export async function readSheet(fileId, token) {
-  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(fileId)}`
-  const metadata = await (await get(`${base}?fields=sheets(properties(title))`, token)).json()
-  const titles = metadata.sheets.map(sheet => sheet.properties.title)
-  const names = Object.keys(columns).filter(name => titles.includes(name))
+const spreadsheetUrl = id => `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`
+
+async function snapshot(fileId, token) {
+  const base = spreadsheetUrl(fileId)
+  const metadata = await (await request(`${base}?fields=sheets(properties(sheetId,title))`, token)).json()
+  const sheetIds = Object.fromEntries(metadata.sheets.map(({ properties }) => [properties.title, properties.sheetId]))
+  const names = Object.keys(columns).filter(name => Object.hasOwn(sheetIds, name))
   if (!names.includes('Exercises')) throw new Error('No Exercises tab found. Choose a compatible Google Sheet or import the template first.')
   const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' })
   for (const name of names) query.append('ranges', `'${name}'`)
-  const data = await (await get(`${base}/values:batchGet?${query}`, token)).json()
-  return parseWorkbook(Object.fromEntries(names.map((name, i) => [name, data.valueRanges[i].values || []])))
+  const data = await (await request(`${base}/values:batchGet?${query}`, token)).json()
+  const tabs = Object.fromEntries(names.map((name, i) => [name, data.valueRanges[i].values || []]))
+  return { tabs, sheetIds }
+}
+
+export async function readSheet(fileId, token) {
+  return parseWorkbook((await snapshot(fileId, token)).tabs)
+}
+
+// Reuse a completed private upload if the subsequent Sheets request fails.
+const uploads = new WeakMap()
+
+async function uploadImage(file, token) {
+  if (!imageTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+    throw new Error('Choose a PNG, JPEG, GIF, WebP or AVIF file up to 5 MB.')
+  }
+  const boundary = crypto.randomUUID()
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+    JSON.stringify({ name: file.name, mimeType: file.type }),
+    `\r\n--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`, file, `\r\n--${boundary}--\r\n`,
+  ])
+  const response = await request('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+    token, body, `multipart/related; boundary=${boundary}`)
+  const { id } = await response.json()
+  if (!id) throw new Error('Google Drive did not return an image ID. Please retry.')
+  uploads.set(file, id)
+  return id
+}
+
+export async function saveToSheet(fileId, token, draft) {
+  const source = await snapshot(fileId, token)
+  let imageId = draft.file && uploads.get(draft.file)
+  if (draft.file && !imageId) {
+    // Validate headers and input before creating a separate Drive file.
+    planCreate(source, draft, 'pending')
+    imageId = await uploadImage(draft.file, token)
+  }
+  const { requests, data } = planCreate(source, draft, imageId)
+  if (requests.length) {
+    await request(`${spreadsheetUrl(fileId)}:batchUpdate`, token, JSON.stringify({ requests }))
+  }
+  return data
 }
 
 export async function readImage(fileId, token) {
-  const response = await get(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, token)
+  const response = await request(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, token)
   const file = await response.blob()
   if (!imageTypes.includes(file.type)) throw new Error('Use a PNG, JPEG, GIF, WebP or AVIF file for this diagram.')
   return file

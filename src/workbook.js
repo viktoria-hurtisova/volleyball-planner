@@ -8,7 +8,7 @@ export const columns = {
 
 export const categories = ['Volleyball', 'Workout', 'Warmup']
 
-const key = text => String(text).toLowerCase().replace(/[\s_-]/g, '')
+export const key = text => String(text).toLowerCase().replace(/[\s_-]/g, '')
 const list = text => text.split(/[,;\n]/).map(s => s.trim()).filter(Boolean)
 
 function rows(tabs, name, required) {

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronDown, ClipboardList, Dumbbell, FolderOpen, History,
-  ImageIcon, LogOut, Maximize2, RefreshCw, Search, Volleyball, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, ClipboardList, Dumbbell, FolderOpen, History,
+  ImageIcon, LogOut, Maximize2, Plus, RefreshCw, Search, Volleyball, X } from 'lucide-react'
 import { AccessError, pickFile, readImage } from './google.js'
 import { categories } from './workbook.js'
+import CreateForm from './CreateForm.jsx'
 
 export const sections = [
   { key: 'exercises', title: 'Exercises', icon: Volleyball, description: 'Drills, workouts and warmups' },
@@ -142,20 +143,34 @@ function Practice({ practice, connection }) {
   </details>
 }
 
-export default function Viewer({ book, initialTab, connection, refresh, switchFile, exit, busy }) {
+export default function Viewer({ book, initialTab, connection, refresh, switchFile, exit, busy,
+  creating, setCreating, save, reconnect }) {
   const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('All')
+  const [recent, setRecent] = useState(null)
   const library = tab === 'exercises'
+  const kind = library ? 'exercise' : 'practice'
   const items = book.data[tab]
   const visible = items.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())
     && (!library || category === 'All' || item.category === category))
+  const justAdded = visible.findIndex(item => recent && item.id === recent.id)
+  if (justAdded > 0) visible.unshift(...visible.splice(justAdded, 1))
+
+  function saved(draft) {
+    setRecent({ id: draft.id, name: draft.name.trim(), category: draft.category })
+    setQuery('')
+    setCategory('All')
+    setCreating(false)
+    window.scrollTo(0, 0)
+  }
+
   return <main className="container reader">
     <div className="file-row">
       <strong>{book.name}</strong>
       <div className="row actions">
         {connection && <>
-          <button disabled={busy} className="text-button" onClick={refresh}><RefreshCw /> Refresh</button>
+          <button disabled={busy} className="text-button" onClick={() => { setRecent(null); refresh() }}><RefreshCw /> Refresh</button>
           <button disabled={busy} className="text-button" onClick={switchFile}><FolderOpen /> Switch sheet</button>
         </>}
         <button disabled={busy} className="text-button" onClick={exit}><LogOut /> {connection ? 'Disconnect' : 'Exit demo'}</button>
@@ -164,10 +179,12 @@ export default function Viewer({ book, initialTab, connection, refresh, switchFi
     <nav aria-label="Playbook">
       {sections.map(({ key, icon: Icon, title }) => <button key={key}
         aria-current={tab === key ? 'page' : undefined}
-        onClick={() => { setTab(key); setQuery('') }}><Icon />{title}</button>)}
+        onClick={() => { setTab(key); setQuery(''); setRecent(null) }}><Icon />{title}</button>)}
     </nav>
     <div className="toolbar">
       <h1>{sections.find(s => s.key === tab).title} <small>{visible.length}</small></h1>
+      {tab !== 'history' && <button type="button" className="button new-record" disabled={busy}
+        onClick={() => setCreating(true)}><Plus />New {kind}</button>}
       <div className="filters">
         <label className="search"><Search /><input type="search" aria-label="Search by name" placeholder="Search by name"
           value={query} onChange={e => setQuery(e.target.value)} /></label>
@@ -177,10 +194,18 @@ export default function Viewer({ book, initialTab, connection, refresh, switchFi
         </select>}
       </div>
     </div>
+    {recent && <div className="saved" role="status">
+      <Check /><span>{recent.name} {connection ? `saved to ${book.name}` : 'added to this demo only'}.</span>
+      <button className="text-button" disabled={busy} onClick={() => setCreating(true)}>Add another</button>
+      <button className="icon" aria-label="Dismiss confirmation" onClick={() => setRecent(null)}><X /></button>
+    </div>}
+    {creating && <CreateForm kind={kind} category={category === 'All' ? recent?.category : category}
+      icons={categoryIcons} book={book} connection={connection} save={save} reconnect={reconnect}
+      saved={saved} close={() => setCreating(false)} />}
     {visible.length === 0 ? <p className="empty">
       {items.length ? 'No matches. Try a different search or category.' :
         tab === 'history' ? 'No completed practices. Dated sessions appear here, newest first.' :
-        `No ${tab} yet. Add rows in Google Sheets, then refresh.`}
+        `No ${tab} yet. Choose New ${kind} to get started.`}
     </p> : <div className={library ? 'library' : 'practice-list'}>
       {visible.map((item, index) => library
         ? <Exercise key={item.id || index} exercise={item} connection={connection} />
